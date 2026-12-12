@@ -1,0 +1,13 @@
+.ec-inline[contenteditable] {
+    cursor: text;
+    outline-offset: 3px;
+}
+.ec-inline[contenteditable]:hover, .ec-row:hover {
+    outline: 1px dashed var(--wp-admin-theme-color, #3858e9);
+}
+.ec-inline[contenteditable]:focus, .ec-row:focus-visible {
+    outline: 2px solid var(--wp-admin-theme-color, #3858e9);
+}
+.ec-row { cursor: pointer; outline-offset: 3px; }
+.ec-row * { cursor: pointer !important; }
+.ec-warning { display: block; color: #842012; background: #fff1ef; padding: 6px; font: 13px/1.5 system-ui; }

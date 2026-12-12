@@ -1,0 +1,28 @@
+{
+  "name": "etchwp-gutenberg",
+  "version": "0.14.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/editor.jsx --bundle --target=es2020 --jsx-factory=wp.element.createElement --jsx-fragment=wp.element.Fragment --legal-comments=external --minify --outfile=assets/editor.js && esbuild src/builder.js --bundle --target=es2020 --minify --outfile=assets/builder.js",
+    "test": "node --test tests/*.test.js && php -l etchwp-gutenberg.php && php -l includes/links.php && php -l includes/loop-items.php && php -l includes/formatted-text.php",
+    "test:e2e": "node tests/wordpress.mjs",
+    "package": "npm run build && npm test && sh scripts/package.sh",
+    "test:fields": "node tests/providers.mjs",
+    "test:links": "node tests/links.mjs",
+    "test:builder": "node tests/builder.mjs",
+    "test:paragraphs": "node tests/paragraphs.mjs",
+    "test:sections": "node tests/sections.mjs",
+    "test:selection": "node tests/selection.mjs",
+    "test:formatting": "node tests/formatting.mjs",
+    "test:images": "node tests/images.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.0"
+  },
+  "dependencies": {
+    "parse5": "8.0.0"
+  },
+  "license": "GPL-3.0-or-later"
+}
