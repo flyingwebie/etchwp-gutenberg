@@ -1,6 +1,6 @@
 # Canvas Tools for Etch
 
-[![Version](https://img.shields.io/badge/version-0.14.0-blue.svg)](#installation)
+[![Version](https://img.shields.io/badge/version-0.15.0-blue.svg)](#installation)
 [![WordPress](https://img.shields.io/badge/WordPress-6.6%2B-21759b.svg)](https://wordpress.org/)
 [![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4.svg)](https://www.php.net/)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-green.svg)](LICENSE)
@@ -56,7 +56,19 @@ Canvas Tools solves these workflows natively using WordPress's own editor APIs, 
   - **Choose entries / Choose people** — Lets editors reorder, remove, or add eligible entries for a single loop instance without altering the underlying query, group membership, or template.
 - **Per-entry profile editing** — View the actual items (with portraits) inside the loop dialog and jump directly to **Edit profile** in a new tab.
 - **Editor guidance ("Where to edit each field")** — Card dialogs explain in plain WordPress terms where each bound field lives (e.g., *Person's title*, *Person Details → Short Biography*, *Featured image*, *Media Library → Alternative Text*) by inspecting registered ACF and Meta Box labels, with technical `{item.*}` expressions tucked under **Show field references**.
-- **Built-in safeguards** — No bulk deletion, no query tampering, display counts bounded to 1–100, and live permission/membership verification before applying changes.
+- **Loop details** shows the post type, group filter, automatic order and display limit. The count above the list distinguishes the number shown, the number in the group and the total published for the post type.
+
+#### Why are only three people showing?
+
+If **People → Earlier Board** shows **3 in Earlier Board** and **13 published in People**, the other ten profiles belong outside the automatic group. Increasing the display limit would still show three.
+
+- To include one of them **in this section only**, click **Browse all People**, search by name, check the group below the name and click **Add**. Review the order, click **Apply changes**, then save the page. Other sections keep their original lists. A custom list requires adding future entries manually. Choose **Restore automatic list** to follow the developer's query again.
+- To make someone **a member of the group everywhere**, open **Edit profile** and update **People Groups** in WordPress. This can affect other lists. Refresh the page editor after saving any pending edits.
+- If the group has more members than the display limit, remove an entry from the custom list to make space. Removing it from the list leaves the profile intact.
+
+Custom selection supports saved single-group queries with a supported sort order, up to 100 published group members and access to edit the whole group. The directory is available to editors who can publish and edit other authors' entries of the same post type. It lists editable published entries without passwords, ten at a time. The published total can include entries you cannot choose. Custom lists respect the developer's limit and allow at most 100 entries.
+
+The plugin checks each selection again when applying changes. Each addition from outside the group carries a server signature tied to the page, preset and record. Copying a selection to a different page, changing the preset or rotating WordPress authentication salts may require reselecting those additions. View the custom order in Gutenberg or on the public page. The Etch builder can preview the automatic order.
 
 ### 5. Gutenberg ↔ Etch Two-Way Workflow
 - **Edit Gutenberg paragraphs in Etch** — Double-click or hover → **Edit** on static `core/paragraph` passthrough blocks inside Etch with `Shift+Enter` line breaks, `Cmd/Ctrl+S` save, and Etch Undo/Redo—preserving block attributes, links, and inline formatting.
@@ -131,10 +143,13 @@ The `tests/` directory includes end-to-end Playwright suites against a disposabl
 | `npm run test:formatting` | Visual/HTML RichText editor, KSES security, restricted Editor role |
 | `npm run test:sections` | Section toolbar, field references, dropdowns, Meta Box/ACF labels |
 | `npm run test:selection` | Protected loop item selection, reordering, permissions, Etch round-trip |
+| `npm run test:directory` | Group and post type counts, directory search, picking across groups, two instances, mobile reset |
 | `npm run test:links` | Internal/external button link picker, CPTs, pagination, permalink updates |
 | `npm run test:fields` | ACF & Meta Box AIO inline editing, repeaters, and bidirectional relationships |
 | `npm run test:builder` | Etch builder shadow-DOM previews and AutomaticCSS stylesheet sync |
 | `npm run test:paragraphs` | Direct Gutenberg paragraph editing and saving inside Etch |
+
+For the directory suite, copy `tests/directory-type.php` into `wp-content/mu-plugins/` on a disposable local site. Run `wp eval-file /absolute/path/to/tests/directory-fixture.php --user=1` and use the returned page ID for `TEST_POST`. Run as an administrator for the Etch save check or set `TEST_EDITOR=1` with an Editor account. Use a fresh page for each run. Remove the test mu-plugin when finished.
 
 ### Design Source
 The OpenPencil design file is located at `design/Canvas-Tools.fig` and can be rebuilt from `design/source.html` and `design/screens.js`:

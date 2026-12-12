@@ -15,13 +15,13 @@ $term = wp_insert_term( $slug, 'category' );
 $ids  = array();
 foreach ( range( 0, 13 ) as $index ) {
 	$ids[] = wp_insert_post( array(
-		'post_title'    => 'Member ' . $index,
+		'post_title'    => 'Member ' . $index . ' ' . $slug,
 		'post_status'   => 0 === $index ? 'draft' : 'publish',
 		'menu_order'    => $index,
 		'post_category' => array( $term['term_id'] ),
 	) );
 }
-$other = ec_fixture_insert( 'Elsewhere', 'post', array() );
+$other = ec_fixture_insert( 'Elsewhere' . $slug, 'post', array() );
 $page  = ec_fixture_insert( 'Members', 'page', array(
 	ec_fixture_block( 'element', array(), array( ec_fixture_block( 'loop', array( 'loopId' => 'ec-members' ) ) ) ),
 ) );
@@ -36,11 +36,11 @@ add_filter( 'pre_option_etch_loops', static function () use ( &$args ) {
 global $post;
 $post    = get_post( $page );
 $version = EtchCanvas\loop_sources()['ec-members']['version'];
-$fetch   = static function ( $context, $number = 1, $method = 'GET', $view = 'entries' ) use ( $version ) {
+$fetch   = static function ( $context, $number = 1, $method = 'GET', $view = 'entries', $params = array() ) use ( $version ) {
 	$request = new WP_REST_Request( $method, '/etch-canvas/v1/loop-items' );
 	$request->set_query_params( array(
 		'contextId' => $context, 'loopId' => 'ec-members', 'version' => $version, 'page' => $number, 'view' => $view,
-	) );
+	) + $params );
 	return rest_do_request( $request );
 };
 $first  = $fetch( $page )->get_data();
@@ -72,8 +72,29 @@ $other_loop = $selected;
 $other_loop['attrs']['loopParams']['$count'] = 1;
 $check( $render( $other_loop ) === $other_loop && ! EtchCanvas\saved_loop_ids( array( $other_loop ) ), 'Other loop settings changed' );
 $check( $displayed( $manual( array( $other, $ids[5], $ids[0] ) ) ) === array( $ids[5] ), 'Wrong group or draft exposed' );
+// Only deliberate, verified exceptions may cross a group boundary.
+$directory = static fn( $search ) => $fetch( $page, 1, 'GET', 'directory', array( 'search' => $search ) );
+$row = $directory( 'Elsewhere' . $slug )->get_data()['items'][0];
+$check( $row['id'] === $other && isset( $row['token'] ), 'Cannot browse other published entries' );
+$check( ! isset( $directory( 'Member 1 ' . $slug )->get_data()['items'][0]['token'] ), 'In-group pick should keep its filter' );
+$check( ! in_array( $ids[0], array_column( $directory( 'Member 0 ' . $slug )->get_data()['items'], 'id' ), true ), 'Draft in directory' );
+$check( 400 === $fetch( $page, 1, 'GET', 'choices', array( 'include' => '0,1' ) )->get_status(), 'Malformed IDs were accepted' );
+$mix = $manual( array( $ids[2], $other, $ids[4] ) );
+$mix['attrs']['loopParams']['$ecSelection']['outside'] = array( 'p' . $other => $row['token'] );
+$check( $displayed( $mix ) === array( $ids[2], $other, $ids[4] ), 'Outside record not included in order' );
+$forged = $mix;
+$forged['attrs']['loopParams']['$ecSelection']['outside'][ 'p' . $other ] = str_repeat( '0', 64 );
+$check( $displayed( $forged ) === array( $ids[2], $ids[4] ), 'Invalid exception accepted' );
+$post = get_post( $other );
+$check( $displayed( $mix ) === array( $ids[2], $ids[4] ), 'Exception transferred to a different page' );
+$post = get_post( $page );
+wp_update_post( array( 'ID' => $other, 'post_password' => 'protected' ) );
+$check( ! $directory( 'Elsewhere' . $slug )->get_data()['items'] && $displayed( $mix ) === array( $ids[2], $ids[4] ), 'Protected entry exposed' );
+wp_update_post( array( 'ID' => $other, 'post_password' => '' ) );
 $original = get_current_user_id();
 wp_set_current_user( 0 );
+$check( 401 === $directory( '' )->get_status(), 'Guest directory access' );
+$check( $displayed( $mix ) === array( $ids[2], $other, $ids[4] ), 'Guest list lost approved selection' );
 $check( $displayed( $selected ) === array( $ids[13], $ids[2] ), 'Guest rendering differs from the editor' );
 $check( 401 === $fetch( $page, 1, 'GET', 'choices' )->get_status(), 'Guest choices exposed' );
 wp_set_current_user( $original );
@@ -88,6 +109,17 @@ $check( array( 'available' => false ) === $choices(), 'Partial access should dis
 $filtered = $fetch( $page )->get_data();
 $check( count( $filtered['items'] ) === 9 && ! in_array( $ids[3], array_column( $filtered['items'], 'id' ), true ), 'Per-record permission ignored' );
 remove_filter( 'map_meta_cap', $deny, 10 );
+$denied = static function ( $caps, $cap, $user_id, $args ) use ( $other ) {
+	return 'edit_post' === $cap && $other === ( $args[0] ?? 0 ) ? array( 'do_not_allow' ) : $caps;
+};
+add_filter( 'map_meta_cap', $denied, 10, 4 );
+$check( ! $directory( 'Elsewhere' . $slug )->get_data()['items'], 'Hidden name in directory' );
+$check( ! $fetch( $page, 1, 'GET', 'choices', array( 'include' => (string) $other ) )->get_data()['available'], 'Revoked record accepted' );
+remove_filter( 'map_meta_cap', $denied, 10 );
+$restrict = static fn( $caps, $cap ) => 'edit_others_posts' === $cap ? array( 'do_not_allow' ) : $caps;
+add_filter( 'map_meta_cap', $restrict, 10, 2 );
+$check( 403 === $directory( '' )->get_status() && ! isset( $choices()['published'] ), 'Restricted editor can browse all' );
+remove_filter( 'map_meta_cap', $restrict, 10 );
 $args['order'] = 'DESC';
 $check( $render( $selected ) === $selected, 'Custom order survived a preset change' );
 $check( 409 === $fetch( $page )->get_status(), 'Stale query accepted' );

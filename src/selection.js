@@ -18,14 +18,30 @@ export function selectionIds(attributes, source) {
     return ids;
 }
 
-export function selectionDraft(attributes, source, ids) {
+export function selectionDraft(attributes, source, ids, outside = {}) {
     const original = choiceFor(attributes);
     if (!ids) return original ? { loopParams: undefined } : {};
     const previous = selectionIds(attributes, source);
-    if (previous?.length === ids.length && previous.every((id, i) => ids[i] === id)) return {};
-    return { loopParams: { $ecSelection: { loop: attributes.loopId, version: source.version, ids } } };
+    if (previous?.length === ids.length && previous.every((id, i) => ids[i] === id &&
+        original.outside?.['p' + id] === outside['p' + id])) return {};
+    const choice = { loop: attributes.loopId, version: source.version, ids };
+    if (Object.keys(outside).length) choice.outside = outside;
+    return { loopParams: { $ecSelection: choice } };
 }
 
-export function choicePath(contextId, loopId, source) {
-    return '/etch-canvas/v1/loop-items?' + new URLSearchParams({ contextId, loopId, version: source.version, view: 'choices' });
+export function outsideIds(attributes, source) {
+    const outside = choiceFor(attributes)?.outside;
+    return outside ? (selectionIds(attributes, source) || []).filter(id => outside['p' + id]) : [];
+}
+
+export function choicePath(contextId, loopId, source, include = []) {
+    const query = new URLSearchParams({ contextId, loopId, version: source.version, view: 'choices' });
+    if (include.length) query.set('include', include.join(','));
+    return '/etch-canvas/v1/loop-items?' + query;
+}
+
+export function eligibleItems(attributes, data) {
+    const outside = choiceFor(attributes)?.outside;
+    const verified = (data.extra || []).filter(item => item.token && outside?.['p' + item.id] === item.token);
+    return new Map([...verified, ...data.items].map(item => [item.id, item]));
 }

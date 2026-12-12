@@ -235,3 +235,24 @@ a.ec-entry.components-button { text-decoration: none; }
     .block-editor-block-toolbar .ec-image-trigger.components-button { width: 40px; min-width: 40px; padding: 0; justify-content: center; }
     .block-editor-block-toolbar .ec-image-trigger > span:last-child:not(.dashicon) { display: none; }
 }
+
+.ec-loop-counts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.ec-loop-counts > * + * { padding-inline-start: 14px; border-inline-start: 1px solid #c3d6e8; }
+.ec-loop-rules { margin-top: 10px; }
+.ec-loop-rules summary { color: var(--wp-admin-theme-color, #3858e9); cursor: pointer; font-weight: 500; width: fit-content; }
+.ec-loop-items .ec-loop-rules dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 6px 12px; margin: 12px 0; padding: 0; border: 0; }
+.ec-loop-rules dt { font-weight: 500; margin: 0; }
+.ec-loop-rules dd { margin: 0; }
+.ec-directory input[type="search"] { width: 100%; padding-inline: 10px; min-height: 38px; margin: 8px 0; }
+.ec-directory .ec-choice-row > button { min-width: 64px; justify-content: center; }
+.ec-in-list { font-size: 12px; color: #387049; text-align: center; min-width: 64px; }
+.ec-choice-row small { display: block; color: #50575e; font-size: 12px; margin-top: 3px; }
+@media (max-width: 480px) {
+    .ec-loop-counts > * + * { padding: 0; border: 0; }
+    .ec-loop-items .ec-loop-rules dl { grid-template-columns: 1fr 1fr; }
+}
+.ec-directory-controls { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.ec-directory-controls .components-button { flex: none; }
+.ec-directory-controls input[type="search"] { flex: 1; min-width: 0; }
+.ec-directory .ec-entries-pages { margin: 8px 0; justify-content: flex-end; }
+.ec-modal .components-modal__content { scroll-padding-block: 75px; }

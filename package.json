@@ -1,6 +1,6 @@
 {
   "name": "etchwp-gutenberg",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,7 +15,8 @@
     "test:sections": "node tests/sections.mjs",
     "test:selection": "node tests/selection.mjs",
     "test:formatting": "node tests/formatting.mjs",
-    "test:images": "node tests/images.mjs"
+    "test:images": "node tests/images.mjs",
+    "test:directory": "node tests/directory.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

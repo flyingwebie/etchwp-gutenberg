@@ -77,6 +77,9 @@ function fixed_loop( $loop, bool $editing = true ): ?array {
 		'type'     => $type->name,
 		'label'    => $type->labels->name,
 		'group'    => $term->name,
+		'taxonomy' => $tax->labels->name,
+		'orderBy'  => $args['orderby'] ?? 'date',
+		'order'    => strtoupper( $args['order'] ?? 'DESC' ),
 		'limit'    => $limit,
 		'image'    => $type->labels->featured_image,
 		'version'  => hash( 'sha256', wp_json_encode( array( $args, $term->term_id, $term->name ) ) ),
@@ -122,8 +125,20 @@ function selection_ids( array $choice, array $source, string $id ): ?array {
 	return $ids;
 }
 
+// Bind explicit exceptions to this page, saved preset and individual record.
+// A hand-edited list of IDs alone must never bypass the group restriction.
+function outside_key( int $page, string $loop, array $source, int $entry ): string {
+	return hash_hmac( 'sha256', wp_json_encode( array( $page, $loop, $source['version'], $entry ) ), wp_salt( 'auth' ) );
+}
+
+function directory_allowed( array $source ): bool {
+	$type = get_post_type_object( $source['type'] );
+	return $type && ( ! $type->_builtin || in_array( $type->name, array( 'post', 'page' ), true ) ) &&
+		current_user_can( $type->cap->edit_others_posts ) && current_user_can( $type->cap->publish_posts );
+}
+
 // Only change the render-time copy. Keep the preset's post type, taxonomy
-// and maximum. Dynamic values are resolved afresh, never saved to the page.
+// and maximum for normal picks. Resolve signed additions separately.
 function render_selection( array $block ): array {
 	$attrs = $block['attrs'] ?? array();
 	$id    = $attrs['loopId'] ?? null;
@@ -137,20 +152,39 @@ function render_selection( array $block ): array {
 	if ( ! $ids ) {
 		return $block;
 	}
-	$query = new \WP_Query( array_merge( $source['args'], array(
-		'post__in'            => $ids,
-		'orderby'             => 'post__in',
-		'post_status'         => 'publish',
-		'ignore_sticky_posts' => true,
-		'no_found_rows'       => true,
-	) ) );
+	$outside = $attrs['loopParams']['$ecSelection']['outside'] ?? array();
+	$extra   = array();
+	foreach ( $ids as $key ) {
+		$token = $outside[ 'p' . $key ] ?? null;
+		if ( is_string( $token ) && hash_equals( outside_key( (int) get_the_ID(), $id, $source, $key ), $token ) ) {
+			$extra[] = $key;
+		}
+	}
 	$resolver = new class() {
 		use \Etch\Traits\DynamicData { get_dynamic_data as public data; }
 	};
 	$rows = array();
-	foreach ( $query->posts as $post ) {
-		if ( 'publish' === $post->post_status && $source['type'] === $post->post_type && in_array( $post->ID, $ids, true ) ) {
-			$rows[ $post->ID ] = $resolver->data( $post );
+	foreach ( array( array_diff( $ids, $extra ), $extra ) as $external => $picks ) {
+		if ( ! $picks ) {
+			continue;
+		}
+		$args = $source['args'];
+		if ( $external ) {
+			unset( $args['tax_query'] );
+			$args['has_password'] = false;
+		}
+		$query = new \WP_Query( array_merge( $args, array(
+			'post__in'            => array_values( $picks ),
+			'orderby'             => 'post__in',
+			'post_status'         => 'publish',
+			'ignore_sticky_posts' => true,
+			'no_found_rows'       => true,
+		) ) );
+		foreach ( $query->posts as $post ) {
+			if ( 'publish' === $post->post_status && $source['type'] === $post->post_type &&
+				( ! $external || '' === $post->post_password ) && in_array( $post->ID, $picks, true ) ) {
+				$rows[ $post->ID ] = $resolver->data( $post );
+			}
 		}
 	}
 	$ordered = array_values( array_filter( array_map( static fn( $key ) => $rows[ $key ] ?? null, $ids ) ) );
@@ -189,6 +223,69 @@ function loop_sources(): array {
 	return $links;
 }
 
+function loop_entry( $item, array $source, bool $summary = false ): ?array {
+	if ( 'publish' !== $item->post_status || $item->post_type !== $source['type'] || ! current_user_can( 'edit_post', $item->ID ) ) {
+		return null;
+	}
+	if ( $summary ) {
+		return array( 'id' => $item->ID );
+	}
+	$url = esc_url_raw( (string) get_edit_post_link( $item->ID, 'raw' ), array( 'http', 'https' ) );
+	return $url ? array(
+		'id'    => $item->ID,
+		'title' => wp_strip_all_tags( $item->post_title ),
+		'url'   => $url,
+		'image' => get_the_post_thumbnail_url( $item, 'thumbnail' ) ?: null,
+	) : null;
+}
+
+// Only the saved loop determines the post type. Search is title-only.
+function loop_directory( $request, array $source, array $group, bool $browse ): array {
+	$args = array(
+		'post_type'           => $source['type'],
+		'post_status'         => 'publish',
+		'has_password'        => false,
+		'ignore_sticky_posts' => true,
+		'orderby'             => array( 'title' => 'ASC', 'ID' => 'ASC' ),
+		'posts_per_page'      => 10,
+	);
+	if ( $browse ) {
+		$args['paged']          = $request['page'];
+		$args['s']              = trim( $request['search'] );
+		$args['search_columns'] = array( 'post_title' );
+	} else {
+		// Restore only the outside picks on reopening or validating a draft.
+		$include = wp_parse_id_list( $request['include'] );
+		if ( ! $include ) {
+			return array( 'items' => array() );
+		}
+		$args['post__in']       = $include;
+		$args['posts_per_page'] = count( $include );
+		$args['no_found_rows']  = true;
+	}
+	$query    = new \WP_Query( $args );
+	$items    = array();
+	$taxonomy = $source['args']['tax_query'][0]['taxonomy'];
+	foreach ( $query->posts as $entry ) {
+		$item = loop_entry( $entry, $source );
+		if ( ! $item || '' !== $entry->post_password ) {
+			if ( ! $browse ) {
+				return array( 'available' => false );
+			}
+			continue;
+		}
+		if ( ! in_array( $entry->ID, $group, true ) ) {
+			$item['token'] = outside_key( $request['contextId'], $request['loopId'], $source, $entry->ID );
+		}
+		if ( $browse ) {
+			$terms          = get_the_terms( $entry, $taxonomy );
+			$item['groups'] = is_array( $terms ) ? wp_list_pluck( $terms, 'name' ) : array();
+		}
+		$items[] = $item;
+	}
+	return array( 'items' => $items, 'more' => $browse && $request['page'] < $query->max_num_pages );
+}
+
 function loop_items( $request ) {
 	$id     = $request['loopId'];
 	$post   = get_post( $request['contextId'] );
@@ -199,10 +296,14 @@ function loop_items( $request ) {
 	}
 
 	// Respect the preset's overall limit even when paging a large group.
-	$args   = $source['args'];
-	$limit  = $args['posts_per_page'];
-	$offset = ( $request['page'] - 1 ) * 10;
-	$choices = 'choices' === $request['view'];
+	$args    = $source['args'];
+	$limit   = $args['posts_per_page'];
+	$offset  = ( $request['page'] - 1 ) * 10;
+	$browse  = 'directory' === $request['view'];
+	$choices = $browse || 'choices' === $request['view'];
+	if ( $browse && ! directory_allowed( $source ) ) {
+		return new \WP_Error( 'directory_forbidden', __( 'You cannot browse this directory.', 'etchwp-gutenberg' ), array( 'status' => 403 ) );
+	}
 	$take   = $choices ? 100 : ( -1 === $limit ? 10 : min( 10, $limit - $offset ) );
 	if ( $take < 1 ) {
 		return array( 'items' => array(), 'more' => false );
@@ -218,18 +319,9 @@ function loop_items( $request ) {
 		return array( 'available' => false );
 	}
 	foreach ( array_slice( $query->posts, 0, $take ) as $item ) {
-		if ( 'publish' !== $item->post_status || $item->post_type !== $source['type'] ||
-			! current_user_can( 'edit_post', $item->ID ) ) {
-			continue;
-		}
-		$url = esc_url_raw( (string) get_edit_post_link( $item->ID, 'raw' ), array( 'http', 'https' ) );
-		if ( $url ) {
-			$items[] = array(
-				'id'    => $item->ID,
-				'title' => wp_strip_all_tags( $item->post_title ),
-				'url'   => $url,
-				'image' => get_the_post_thumbnail_url( $item, 'thumbnail' ) ?: null,
-			);
+		$item = loop_entry( $item, $source, $browse );
+		if ( $item ) {
+			$items[] = $item;
 		}
 	}
 	if ( $choices ) {
@@ -237,7 +329,18 @@ function loop_items( $request ) {
 		if ( count( $items ) !== $query->post_count ) {
 			return array( 'available' => false );
 		}
-		return array( 'available' => true, 'items' => $items );
+		$result = array( 'available' => true, 'items' => $items );
+		if ( directory_allowed( $source ) ) {
+			$directory = loop_directory( $request, $source, array_column( $items, 'id' ), $browse );
+			if ( $browse || isset( $directory['available'] ) ) {
+				return $directory;
+			}
+			$result['published'] = (int) wp_count_posts( $source['type'] )->publish;
+			$result['extra']     = $directory['items'];
+		} elseif ( $request['include'] ) {
+			return array( 'available' => false );
+		}
+		return $result;
 	}
 	return array(
 		'items' => $items,
@@ -259,7 +362,9 @@ add_action( 'rest_api_init', static function () {
 			'loopId'    => array( 'type' => 'string', 'required' => true, 'maxLength' => 160 ),
 			'version'   => array( 'type' => 'string', 'required' => true, 'pattern' => '^[a-f0-9]{64}$' ),
 			'page'      => array( 'type' => 'integer', 'default' => 1, 'minimum' => 1, 'maximum' => 100000 ),
-			'view'      => array( 'type' => 'string', 'default' => 'entries', 'enum' => array( 'entries', 'choices' ) ),
+			'view'      => array( 'type' => 'string', 'default' => 'entries', 'enum' => array( 'entries', 'choices', 'directory' ) ),
+			'search'    => array( 'type' => 'string', 'default' => '', 'maxLength' => 100 ),
+			'include'   => array( 'type' => 'string', 'default' => '', 'pattern' => '^(?:[1-9][0-9]{0,18}(?:,[1-9][0-9]{0,18}){0,99})?$' ),
 		),
 		'callback'            => __NAMESPACE__ . '\\loop_items',
 	) );

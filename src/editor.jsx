@@ -6,7 +6,7 @@ import { Entry, useParentLoops } from './section-tool.jsx';
 import { Fields, Items } from './fields.jsx';
 import { binding, label, loopSource, setKey, validCount } from './model.js';
 import { fixedSource, LoopItems } from './loop-items.jsx';
-import { choicePath, selectionDraft, selectionIds } from './selection.js';
+import { choicePath, eligibleItems, outsideIds, selectionDraft, selectionIds } from './selection.js';
 import { canEdit, openAction, presets, useDefinition, useLinkBindings } from './etch.js';
 import { loopField } from './sources.js';
 import { FieldList, openSource, SourceLink, SourceNavigation, SourceTools } from './provider-ui.jsx';
@@ -59,7 +59,7 @@ function LoopForm({ block, loop: original, draft, change, row, invalidCount }) {
         case 'query': {
             const list = fixedSource(block.attributes, loop);
             if (list) return <LoopItems attributes={attributes} source={list}
-                onChoose={ids => change(selectionDraft(block.attributes, list, ids))} />;
+                onChoose={(ids, outside) => change(selectionDraft(block.attributes, list, ids, outside))} />;
             if (!loop.count) break;
             const { key, fallback } = loop.count;
             const values = attributes.loopParams || {};
@@ -140,12 +140,14 @@ function Dialog({ request, close }) {
     async function apply() {
         if (viewOnly || invalidCount || checking || Object.keys(invalid).length) return;
         if (list && draft.loopParams) {
-            const ids = selectionIds({ ...block.attributes, ...draft }, list);
-            const path = choicePath(select('core/editor').getCurrentPostId(), block.attributes.loopId, list);
+            const next = { ...block.attributes, ...draft };
+            const ids = selectionIds(next, list);
+            const path = choicePath(select('core/editor').getCurrentPostId(), block.attributes.loopId, list, outsideIds(next, list));
             setChecking(true);
             try {
                 const current = await wp.apiFetch({ path });
-                if (!current.available || !ids?.every(id => current.items.some(item => item.id === id))) {
+                const eligible = current.available && eligibleItems(next, current);
+                if (!eligible || !ids?.every(id => eligible.has(id))) {
                     throw new Error();
                 }
             } catch {

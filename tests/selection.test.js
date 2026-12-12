@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { choiceFor, selectionDraft, selectionIds } from '../src/selection.js';
+import { choiceFor, choicePath, eligibleItems, outsideIds, selectionDraft, selectionIds } from '../src/selection.js';
 
 const source = { version: 'v1', limit: 3 };
 const original = { loopId: 'people', metadata: { name: 'Board' } };
@@ -24,4 +24,21 @@ test('rejects stale, unrelated, malformed or oversized selections', () => {
         const sample = { ...original, ...selectionDraft(original, source, ids) };
         assert.equal(selectionIds(sample, source), null);
     }
+});
+
+test('only signed outside picks are requested on reopen and accepted on revalidation', () => {
+    const outside = { p9: 'receipt' };
+    const custom = { ...original, ...selectionDraft(original, source, [12, 9], outside) };
+    assert.deepEqual(outsideIds(custom, source), [9]);
+    assert.deepEqual(outsideIds(manual, source), []);
+    assert.deepEqual(selectionDraft(custom, source, [12, 9], outside), {});
+    assert.deepEqual(selectionDraft(custom, source, [12, 9]), selectionDraft(original, source, [12, 9]));
+    assert.match(choicePath(1, 'people', source, [9]), /include=9$/);
+    const data = { items: [{ id: 12 }], extra: [{ id: 9, token: 'receipt' }, { id: 7, token: 'another' }] };
+    assert.equal(eligibleItems(custom, data).size, 2);
+    assert.equal(eligibleItems(manual, data).size, 1);
+    data.extra[0].token = 'invalid';
+    assert.equal(eligibleItems(custom, data).has(9), false);
+    assert.equal(eligibleItems(custom, data).has(12), true);
+    assert.deepEqual(selectionDraft(custom, source, null), { loopParams: undefined });
 });

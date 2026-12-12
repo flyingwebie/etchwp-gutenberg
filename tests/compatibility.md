@@ -1,5 +1,16 @@
 # Canvas Tools for Etch compatibility results
 
+## 0.15.0 • Loop details and selection across groups
+
+Tested 12 December 2026. Release ZIP SHA-256 `4b6ac407c8c385c1fb7c8e235a2aa06a67ded6c20ecb88c7d57272893089f222`.
+
+The read-only EFFC check found 13 published People profiles. The Earlier Board loop matched three, with no display limit and ascending menu order. All changes and save tests used a disposable local site with WordPress 7.1.4, PHP 8.5.3, SQLite, Etch 1.9.2, Etch Theme 0.0.7, AutomaticCSS 4.0.4 and Meta Box AIO 3.16.0.
+
+- The installed ZIP passed [the directory suite](directory.mjs) as both Administrator and Editor. The [fixture](directory-fixture.php) uses 13 profiles, a post type with WordPress REST support disabled and two instances of one preset. Search, pagination, cancel, adding a fourth person, ordering, Undo, Redo, Gutenberg save, reload, signed-out rendering and restoring Automatic at 380 px passed. The second instance kept its three original profiles.
+- The administrator saved the selection through Etch's block API. The custom list survived on the public page and in Gutenberg. The licensed Etch design canvas was outside this local test.
+- [Server checks](loop-items.php) covered permission changes, drafts, password protection, invalid signatures, another page, guest access, changed membership and changed presets. All 48 unit tests and PHP syntax checks passed. The installed ZIP also passed the [limited selection](selection.mjs) and [section toolbar](sections.mjs) suites on a fresh fixture.
+- On EFFC staging, WordPress confirmed the upgrade from 0.14.0 to 0.15.0 and the active plugin version. Gutenberg showed the three matching profiles, the 13 published profiles and the saved query rules. The two directory pages contained ten and three entries. Searching from page two and adding a profile from another group showed four entries in the dialog. Cancel restored Automatic with three entries. The editor content and saved page modification time stayed unchanged. A signed-out check confirmed the original three profiles on the public page.
+
 ## 0.14.0 • Banner positioning and image replacement
 
 Tested 12 December 2026. Release ZIP SHA-256 `e1d1d5501af62c71f888134157f566bd0f5c08ac3c1d01bada2e7b3a614b7d0b`.

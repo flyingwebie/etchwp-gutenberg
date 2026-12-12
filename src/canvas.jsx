@@ -7,7 +7,7 @@ import { locate, nativeTarget, useFields } from './providers.js';
 import { openSource } from './provider-ui.jsx';
 import { SectionTool } from './section-tool.jsx';
 import { formattedValue, parseFormatting, textBindings, withFormatting } from './formatted-text.js';
-import { selectionIds } from './selection.js';
+import { choicePath, eligibleItems, outsideIds, selectionIds } from './selection.js';
 
 const { createContext, useContext, useMemo, useState } = wp.element;
 const { RichText, useBlockProps } = wp.blockEditor;
@@ -31,14 +31,12 @@ function Instance({ Original, block, parent }) {
 // Use the same Etch preview endpoint as a native WP query. Only pass the
 // resolved rows to the preview component. Never persist them in the block.
 const automaticPreview = {};
-function useSelectionPreview(attributes) {
+function useSelectionPreview(attributes, post) {
     const { loopId } = attributes;
     const source = window.etchCanvasLinks?.loopSources?.[loopId];
     const ids = selectionIds(attributes, source);
     const args = ids && presets()[loopId]?.config?.args;
-    const path = args && '/etch-api/queries/wp-query?query_args=' + encodeURIComponent(JSON.stringify({
-        ...args, post__in: ids, orderby: 'post__in', post_status: 'publish', ignore_sticky_posts: true,
-    }));
+    const path = args && JSON.stringify([post, args, attributes.loopParams]);
     // On first load suppress the automatic query until the saved IDs resolve.
     // On edits keep the previous cards mounted so Etch retains their locks.
     const [result, setResult] = useState(() => path ? { loopId, target: '[]' } : null);
@@ -48,7 +46,30 @@ function useSelectionPreview(attributes) {
             return;
         }
         const request = new AbortController();
-        wp.apiFetch({ path, signal: request.signal }).then(({ data }) => {
+        async function preview() {
+            const extra = outsideIds(attributes, source);
+            let verified = [];
+            if (extra.length) {
+                const current = await wp.apiFetch({ path: choicePath(post, loopId, source, extra), signal: request.signal });
+                if (!current.available) throw Error();
+                const entries = eligibleItems(attributes, current);
+                verified = extra.filter(id => entries.get(id)?.token);
+            }
+            const query = async (picks, outside) => {
+                if (!picks.length) return [];
+                const params = { ...args, post__in: picks, orderby: 'post__in', post_status: 'publish', ignore_sticky_posts: true };
+                if (outside) {
+                    delete params.tax_query;
+                    params.has_password = false;
+                }
+                const path = '/etch-api/queries/wp-query?query_args=' + encodeURIComponent(JSON.stringify(params));
+                const { data } = await wp.apiFetch({ path, signal: request.signal });
+                return data.filter(item => picks.includes(item.id));
+            };
+            const groups = await Promise.all([query(ids.filter(id => !verified.includes(id)), false), query(verified, true)]);
+            return groups.flat();
+        }
+        preview().then(data => {
             if (request.signal.aborted) return;
             const rows = ids.map(id => data.find(item => item.id === id)).filter(Boolean);
             setResult({ loopId, target: rows.length ? JSON.stringify(rows) : null });
@@ -64,7 +85,7 @@ function useSelectionPreview(attributes) {
 function Loop({ Original, block, parent }) {
     const { clientId, attributes } = block;
     const post = wp.data.useSelect((get) => get('core/editor').getCurrentPostId(), []);
-    const selected = useSelectionPreview(attributes);
+    const selected = useSelectionPreview(attributes, post);
     const preview = useMemo(() => {
         if (selected?.target) return { ...attributes, loopId: undefined, loopParams: undefined, target: selected.target };
         if (selected) return { ...attributes, loopParams: undefined };
