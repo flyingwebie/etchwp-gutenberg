@@ -258,6 +258,19 @@ function TextTarget({ Original, block, scope }) {
     return <Original {...block} />;
 }
 
+// WordPress 7.2 shows an empty inner block list as a placeholder paragraph
+// that becomes a real block on the first click or focus. Inside an Etch
+// element that is decorative markup (dots, rules, overlays): the placeholder
+// breaks its size, matches :has(*) instead of :empty, and a click would save
+// a paragraph into the developer's HTML. Slots remain open for content.
+export const withoutPlaceholders = wp.compose.createHigherOrderComponent((BlockListBlock) => function EtchBlockListBlock(props) {
+    if (props.ghostBlock && props.rootClientId) {
+        const parent = wp.data.select('core/block-editor').getBlockName(props.rootClientId);
+        if (parent?.startsWith('etch/') && parent !== 'etch/slot-content') return null;
+    }
+    return <BlockListBlock {...props} />;
+}, 'withoutEtchPlaceholders');
+
 export function enhance(Original) {
     function Content(block) {
         const scope = useContext(Scope);

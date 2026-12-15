@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Canvas Tools for Etch
  * Description: Edit Gutenberg paragraphs in Etch and manage Etch images, components, loops, formatted HTML, ACF and Meta Box fields in Gutenberg.
- * Version: 0.15.0
+ * Version: 0.15.1
  * Requires at least: 6.6
  * Requires PHP: 8.1
  * License: GPL-3.0-or-later
@@ -13,7 +13,7 @@ namespace EtchCanvas;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION = '0.15.0';
+const VERSION = '0.15.1';
 const HANDLE  = 'etchwp-gutenberg';
 
 require_once __DIR__ . '/includes/links.php';
@@ -33,7 +33,7 @@ add_action( 'enqueue_block_editor_assets', function () {
 	wp_enqueue_script(
 		HANDLE,
 		plugins_url( 'assets/editor.js', __FILE__ ),
-		array( 'wp-api-fetch', 'wp-block-editor', 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-hooks', 'wp-html-entities', 'wp-i18n', 'wp-plugins', 'wp-rich-text' ),
+		array( 'wp-api-fetch', 'wp-block-editor', 'wp-components', 'wp-compose', 'wp-data', 'wp-editor', 'wp-element', 'wp-hooks', 'wp-html-entities', 'wp-i18n', 'wp-plugins', 'wp-rich-text' ),
 		VERSION,
 		true
 	);

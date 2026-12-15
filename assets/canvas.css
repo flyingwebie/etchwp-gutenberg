@@ -10,4 +10,20 @@
 }
 .ec-row { cursor: pointer; outline-offset: 3px; }
 .ec-row * { cursor: pointer !important; }
+/* The block appender is editor UI. Site rules that position every child of an
+   element, such as :has(> .bg) > * { position: relative }, must not pull it
+   into the layout and move the content while a block is selected. */
+[data-type^="etch/"] > .block-list-appender { position: absolute !important; }
+/* Inside a table the browser wraps it in a cell, which adds a column. */
+:is(table, thead, tbody, tfoot, tr, colgroup)[data-type^="etch/"] > .block-list-appender { display: none !important; }
+/* The selection and hover outlines are ::after boxes, which become an extra
+   cell in a table row and shift the columns. Outline the row itself. */
+tr[data-type^="etch/"]:is(:focus, .is-selected, .is-highlighted, .is-multi-selected, .is-hovered, .is-hovered-draggable)::after {
+    content: none !important;
+}
+.block-editor-block-list__layout tr[data-type^="etch/"]:is(:focus:not([contenteditable="true"]), .is-highlighted, .is-multi-selected),
+.is-outline-mode tr[data-type^="etch/"]:is(.is-hovered, .is-selected) {
+    outline: calc(var(--wp-admin-border-width-focus, 2px) / var(--wp-block-editor-iframe-zoom-out-scale, 1)) solid var(--wp-admin-theme-color, #3858e9) !important;
+    outline-offset: calc(-1 * var(--wp-admin-border-width-focus, 2px) / var(--wp-block-editor-iframe-zoom-out-scale, 1));
+}
 .ec-warning { display: block; color: #842012; background: #fff1ef; padding: 6px; font: 13px/1.5 system-ui; }

@@ -1,6 +1,6 @@
 import { componentImages, imageBindings } from './images.js';
 import { textBindings, withFormatting } from './formatted-text.js';
-import { enhance } from './canvas.jsx';
+import { enhance, withoutPlaceholders } from './canvas.jsx';
 import { contentBlocks } from './sections.js';
 import { Entry, useParentLoops } from './section-tool.jsx';
 import { Fields, Items } from './fields.jsx';
@@ -218,4 +218,5 @@ function ContentTools() {
 }
 
 wp.hooks.addFilter('editor.BlockEdit', 'etch-canvas/inline', enhance, 20);
+wp.hooks.addFilter('editor.BlockListBlock', 'etch-canvas/placeholders', withoutPlaceholders);
 wp.plugins.registerPlugin('etch-canvas', { render: ContentTools });

@@ -1,6 +1,6 @@
 # Canvas Tools for Etch
 
-[![Version](https://img.shields.io/badge/version-0.15.0-blue.svg)](#installation)
+[![Version](https://img.shields.io/badge/version-0.15.1-blue.svg)](#installation)
 [![WordPress](https://img.shields.io/badge/WordPress-6.6%2B-21759b.svg)](https://wordpress.org/)
 [![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4.svg)](https://www.php.net/)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-green.svg)](LICENSE)
@@ -39,6 +39,10 @@ Canvas Tools solves these workflows natively using WordPress's own editor APIs, 
 - **Smart alt text** — Copies Media Library alternative text into dedicated plain alt fields while preserving intentionally empty, shared, or connected descriptions.
 - **Protected dynamic images** — Profile portraits, loop images, ACF/Meta Box images, and custom `<picture>` sources stay connected to their source fields.
 - **Accurate banner positioning** — Gives theme image positioning precedence over Gutenberg's default `position: relative` block rule so background banners render at their true height with text and buttons layered cleanly on top.
+- **No placeholders in empty elements** — Empty Etch elements such as dots, rules, dividers and overlays no longer show WordPress 7.2's **Type / to choose a block** placeholder, which stretched pills and lines. Slots stay open for new content.
+- **Text colours match the page** — Site rules for `span` elements, such as a highlighted word in a heading, no longer reach the wrappers Gutenberg puts around Etch text.
+- **AutomaticCSS order matches the front end** — Inside Etch blocks, the AutomaticCSS editor styles sit in a cascade layer, as they do on the front end. Etch styles such as `.card__btn--primary` now win over AutomaticCSS rules such as `[class*="btn--"]`. Core blocks keep their usual AutomaticCSS editor styling.
+- **Selection keeps the layout still** — The block appender stays out of the layout when site CSS positions every child of an element. Selected and hovered table rows draw their outline without adding a column.
 
 ### 3. Visual & Safe HTML Editor for Component Text
 - **Two editing modes** — Switch between **Visual** (WordPress native `RichText` with bold, italic, strikethrough, inline code, superscript, subscript, line breaks, and links) and **HTML** (direct inline markup editing).

@@ -1,10 +1,10 @@
 {
   "name": "etchwp-gutenberg",
-  "version": "0.15.0",
+  "version": "0.15.1",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/editor.jsx --bundle --target=es2020 --jsx-factory=wp.element.createElement --jsx-fragment=wp.element.Fragment --legal-comments=external --minify --outfile=assets/editor.js && esbuild src/builder.js --bundle --target=es2020 --minify --outfile=assets/builder.js",
+    "build": "esbuild src/editor.jsx --bundle --target=es2020 --jsx-factory=wp.element.createElement --jsx-fragment=wp.element.Fragment --legal-comments=external --minify --outfile=assets/editor.js && esbuild src/builder.js --bundle --target=es2020 --minify --outfile=assets/builder.js && esbuild src/canvas-frame.js --bundle --target=es2020 --minify --outfile=assets/canvas.js",
     "test": "node --test tests/*.test.js && php -l etchwp-gutenberg.php && php -l includes/links.php && php -l includes/loop-items.php && php -l includes/formatted-text.php",
     "test:e2e": "node tests/wordpress.mjs",
     "package": "npm run build && npm test && sh scripts/package.sh",
