@@ -1,5 +1,16 @@
 # Canvas Tools for Etch compatibility results
 
+## 0.15.1 • Canvas styles while editing
+
+Tested 15 December 2026 on a local copy of a live Etch site with WordPress 7.2, PHP 8.5.3, Etch 1.9.2, Etch Theme 0.0.7 and AutomaticCSS 4.0.3. Eleven draft copies of its pages and one post made of core blocks were compared with their front-end previews element by element: size, position, colour, background, font and line height.
+
+- Before the fix, the home page showed 25 **Type / to choose a block** placeholders in empty Etch elements. The hero pill grew from 38 px to 521 px and its dot to 504 px. Rules, rails, dividers, the footer status dot and the hero overlay grew the same way. All placeholders are gone and the pill measures 38 px, as on the front end.
+- A heading rule `& span { color: var(--primary) }` coloured whole headings green because Gutenberg wraps Etch text in spans. Only the highlighted word is green now, as on the front end. [Unit tests](canvas-styles.test.js) cover the selector rewrite.
+- The AutomaticCSS rule `[class*="btn--"]` cleared the colours of `.ezm-hf-faq-section__btn--primary` and `--ghost` in the editor: black text, no background, weight 700. They now match the front end. The other ten pages and the core block post measured the same with and without the change.
+- Selecting each of the 1,603 Etch blocks with children on seven pages caused no layout change. Before the fix, selecting a section with a `:has(> [data-ezm-ambient]) > :not(…)` rule added 69 px, and selecting a comparison table row halved its first column.
+- Clicking into text, typing, Backspace, hovering cards and clicking inline fields caused no unexpected layout changes and no JavaScript errors. At 805 px the comparison showed the same kinds of differences as at 1585 px.
+- The remaining differences come from outside the plugin. The front end offsets the first section by the header height. Shortcodes such as WS Form render only on the front end. Etch's front end drops `etch/svg` classes. Etch's editor turns a string property with the value `0` into an empty string. The AutomaticCSS editor file uses `p` and `body p` where the front end uses `:where(p)`. The front end has no layout styles for core Group blocks, and a `p` element containing paragraph blocks is split by the browser.
+
 ## 0.15.0 • Loop details and selection across groups
 
 Tested 12 December 2026. Release ZIP SHA-256 `4b6ac407c8c385c1fb7c8e235a2aa06a67ded6c20ecb88c7d57272893089f222`.

@@ -1,36 +1,5 @@
-// The default Gutenberg block position outranks rules such as .banner > img.
-// Give that one declaration zero specificity for Etch images only. Keep the
-// rest of Gutenberg's styles (including selection and pointer events) intact.
-(() => {
-    const selector = '.block-editor-block-list__layout .block-editor-block-list__block';
-    const images = 'img[data-type="etch/element"], img[data-type="etch/dynamic-image"]';
-
-    function adjust(sheet) {
-        if (!sheet) return;
-        try {
-            for (const [index, rule] of Array.from(sheet.cssRules).entries()) {
-                if (rule.selectorText !== selector || rule.style?.position !== 'relative' ||
-                    rule.style.getPropertyPriority('position')) continue;
-                sheet.insertRule(
-                    selector + ':not(:where(' + images + ')), :where(' + selector + ') { position: relative; }',
-                    index + 1
-                );
-                rule.style.removeProperty('position');
-                break;
-            }
-        } catch {
-            // A cross-origin or read-only stylesheet must not stop the editor.
-        }
-    }
-
-    function init() {
-        const styles = document.querySelectorAll('#wp-block-editor-content-css, #wp-block-editor-content-inline-css, #wp-block-editor-css');
-        for (const style of styles) {
-            if (style.sheet) adjust(style.sheet);
-            else style.addEventListener('load', () => adjust(style.sheet), { once: true });
-        }
-    }
-
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
-    else init();
-})();
+(()=>{var m=":where(:not(.wp-block-etch-text, .ec-inline, .ec-row))";function v(e){if(typeof e!="string"||!/span/i.test(e)||e.includes(m)||/\.(?:wp-block-etch-text|ec-inline|ec-row)(?![\w-])/.test(e))return e;let s="",t="",o=0,r=0,c=[],n=!1;for(let i=0;i<e.length;i++){let l=e[i];if(l==="\\"){s+=l+(e[i+1]??""),i++,n=!0;continue}let R=!n&&/(^|[\s>+~(,&|])$/.test(s);if(n=!1,t)l===t&&(t="");else if(l==='"'||l==="'")t=l;else if(l==="[")o++;else if(l==="]")o=Math.max(0,o-1);else if(!o&&l==="("){let p=/:not$/i.test(s);c.push(p),p&&r++}else if(!o&&l===")")c.pop()&&r--;else if(!o&&!r&&R&&/^span(?![\w-])/i.test(e.slice(i,i+5))){s+=e.slice(i,i+4)+m,i+=3;continue}s+=l}return s}function a(e){let s=0;for(let t of Array.from(e||[])){let o=t.selectorText;if(o){let r=v(o);r!==o&&(t.selectorText=r,t.selectorText!==o&&s++)}t.cssRules?.length&&(s+=a(t.cssRules))}return s}function T(e){let s=[],t=0,o="",r=0;for(let c=0;c<e.length;c++){let n=e[c];n==="\\"?c++:o?n===o&&(o=""):n==='"'||n==="'"?o=n:n==="("||n==="["?t++:n===")"||n==="]"?t=Math.max(0,t-1):n===","&&!t&&(s.push(e.slice(r,c).trim()),r=c+1)}return s.push(e.slice(r).trim()),s.filter(Boolean)}var $=/^(?:::|:(?:before|after|first-line|first-letter)(?![\w-]))/i;function y(e,s){return T(e).map(t=>{let o=0,r="",c=t.length;for(let n=0;n<t.length;n++){let i=t[n];if(i==="\\")n++;else if(r)i===r&&(r="");else if(i==='"'||i==="'")r=i;else if(i==="("||i==="[")o++;else if(i===")"||i==="]")o=Math.max(0,o-1);else if(!o&&i===":"&&$.test(t.slice(n))){c=n;break}}return t.slice(0,c)+s+t.slice(c)}).join(", ")}var f='[data-type^="etch/"]',L=`:where(${f}, ${f} *)`,E=`:where(:not(${f}, ${f} *))`,S=/^\s*(?::root|html|body)\s*$|\.card(?![\w-])|content-grid|\.content--|smart-spacing|^\s*body\s+:where\(/i;function d(e){let s=[];for(let t of Array.from(e||[])){let o=t.selectorText;if(typeof o=="string"){if(!o||t.cssRules?.length||S.test(o)||(t.selectorText=y(o,E),t.selectorText===o))continue;s.push(`${y(o,L)} { ${t.style.cssText} }`)}else if(t.cssRules&&/^@(?:media|supports|container)\b/i.test(t.cssText)){let r=d(t.cssRules);r.length&&s.push(`${t.cssText.slice(0,t.cssText.indexOf("{")).trim()} { ${r.join(`
+`)} }`)}}return s}var h=".block-editor-block-list__layout .block-editor-block-list__block",A='img[data-type="etch/element"], img[data-type="etch/dynamic-image"]';function w(e){if(e)try{for(let[s,t]of Array.from(e.cssRules).entries())if(!(t.selectorText!==h||t.style?.position!=="relative"||t.style.getPropertyPriority("position"))){e.insertRule(h+":not(:where("+A+")), :where("+h+") { position: relative; }",s+1),t.style.removeProperty("position");break}}catch{}}function q(){let e=document.querySelectorAll("#wp-block-editor-content-css, #wp-block-editor-content-inline-css, #wp-block-editor-css");for(let s of e)s.sheet?w(s.sheet):s.addEventListener("load",()=>w(s.sheet),{once:!0})}var M=/\/wp-(?:includes|admin)\//,b=new WeakMap,x=new WeakSet,P=/^\s*\/\*\s*File:\s*automatic-core-for-block-editor\b/,u;function j(e){if(x.has(e))return;x.add(e);let s=e.ownerNode;if(s?.localName!=="style"||!P.test(s.textContent.slice(0,300))||(u?.observe(s,{childList:!0,subtree:!0,characterData:!0}),Array.from(e.cssRules).some(o=>o.cssText.startsWith("@layer"))))return;let t=d(e.cssRules);t.length&&e.insertRule(`@layer etch-canvas-framework {
+`+t.join(`
+`)+`
+}`,e.cssRules.length)}function g(){for(let e of Array.from(document.styleSheets))if(!(e.href&&M.test(e.href)))try{j(e);let s=e.cssRules.length;if(b.get(e)===s)continue;a(e.cssRules),b.set(e,e.cssRules.length)}catch{}}function N(){let e=!1,s=()=>{e||(e=!0,requestAnimationFrame(()=>{e=!1,g()}))},t=null,o=()=>{!document.body||document.body===t||(t=document.body,u.observe(t,{childList:!0}))};u=new MutationObserver(r=>{for(let c of r)for(let n of c.addedNodes)n.localName==="link"&&n.addEventListener("load",s,{once:!0});o(),s()}),u.observe(document.head,{childList:!0,subtree:!0,characterData:!0}),u.observe(document.documentElement,{childList:!0}),o(),g(),window.addEventListener("load",s,{once:!0})}function k(){q(),N()}document.readyState==="loading"?document.addEventListener("DOMContentLoaded",k,{once:!0}):k();})();
